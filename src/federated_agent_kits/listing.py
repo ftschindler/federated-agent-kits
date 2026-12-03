@@ -403,6 +403,8 @@ def _print_by_source(lines: tuple[Line, ...], out: TextIO, style: Style) -> None
         followed = together[0].origin
         if followed.pull_request is not None:
             print(f"{INDENT}pull request {followed.pull_request}, merging into {followed.merges_into}", file=out)
+        if followed.releases is not None:
+            print(f"{INDENT}following the releases {followed.releases}", file=out)
         for line in together:
             kind = line.subscription.kind
             for part in line.found:
@@ -538,6 +540,7 @@ def payload(inventory: Inventory) -> dict[str, Any]:
                 "problem": line.problem,
                 "pull_request": line.origin.pull_request,
                 "merges_into": line.origin.merges_into,
+                "releases": line.origin.releases,
                 "parts": [
                     {
                         "name": part.name,

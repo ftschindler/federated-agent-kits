@@ -141,11 +141,15 @@ COMMANDS: tuple[Command, ...] = (
             "renders. It clones the source into the cache if this machine does not have it "
             "yet. It never edits a manifest it was not pointed at, and it writes nothing at "
             "all if the kit is not in the source: a typo fails before the manifest is "
-            "touched, listing what the source does hold. Quote the `*`, or your shell will "
-            "replace it with the contents of the directory you are standing in."
+            "touched, listing what the source does hold. A `#<branch>` or `#<tag>` on a forge "
+            "source is written into the key, so `akit update` follows it; a tag ending in a "
+            "version, such as `writing/v1.2.0`, follows the newest release of that shape. "
+            "Quote the `*`, or your shell will replace it with the contents of the directory "
+            "you are standing in."
         ),
         examples=(
             "akit add ftschindler/federated-knowledge-skills fkb",
+            "akit add acme/kits#writing/v1.2.0 writing",
             "akit add --global github.com/acme/kits writing --as house-style",
             "akit add --global github.com/acme/kits '*' --kind rule",
         ),
@@ -294,7 +298,8 @@ COMMANDS: tuple[Command, ...] = (
             "then renders. A part that disappeared stops that key and leaves its pin where "
             "it was, rather than silently rendering less than yesterday. It never moves the "
             "pin for some names under a key and not others, and it writes nothing at all "
-            "when the fetch fails."
+            "when the fetch fails. A key following releases moves to the newest release "
+            "tag of its series, and the diff is what changed between the two releases."
         ),
         examples=("akit update", "akit update fkb", "akit update fkb --to main"),
         arguments=(
@@ -391,10 +396,12 @@ TOPICS: tuple[Topic, ...] = (
             "and an entry may be a mapping where a harness reads a kind from more than one\n"
             "place: `{copilot-ci: {rules: instructions}}`. See `akit help harnesses`.\n"
             "\n"
-            "A last key, `sources:`, is written by `akit add` of a pull request and needs\n"
-            "`version: 2`. Under each source key it records `pr:`, the pull request, and\n"
-            "`merges-into:`, the branch it lands on, so that `akit update` can follow the\n"
-            "kit there once the pull request's branch is gone. See `akit help sources`.\n"
+            "A last key, `sources:`, is written by `akit add` of a pull request or a release\n"
+            "tag and needs `version: 2`. Under each source key it records `pr:`, the pull\n"
+            "request, and `merges-into:`, the branch it lands on, so that `akit update` can\n"
+            "follow the kit there once the pull request's branch is gone. For a release it\n"
+            "records `releases:`, such as `writing/v*`, and `akit update` moves to the newest\n"
+            "tag of that shape. See `akit help sources`.\n"
             "\n"
             "The format is published as a JSON Schema, so an editor can underline a mistake\n"
             "as you make it and a `check-jsonschema` hook can fail a commit that carries one.\n"
@@ -424,6 +431,14 @@ TOPICS: tuple[Topic, ...] = (
             "are not, it stops and names `akit update <name> --to <branch>`. A branch with a\n"
             "slash in it is written `/tree/feat%2Fx/<directory>`, and `add` writes it that way\n"
             "for you.\n"
+            "\n"
+            "`owner/repo#<branch>` and `owner/repo#<tag>` are written the same way, as\n"
+            "`/tree/<ref>`, so the key says what `akit update` follows. A tag that ends in a\n"
+            "version, such as `writing/v1.2.0`, is a release: `akit add` records its series,\n"
+            "`writing/v*`, and `akit update` moves to the highest version in it, ignoring\n"
+            "commits on other branches and tags of other kits. A git URL or a path has no\n"
+            "`/tree/` to write a ref into, so there `#<ref>` is only the commit it was, and\n"
+            "`akit update` follows the default branch from it.\n"
             "\n"
             "Parts are found by walking the fixed directories for each kind, three levels\n"
             "deep, plus whatever directories an installed adapter declares. A part nearer the\n"

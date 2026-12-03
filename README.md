@@ -223,7 +223,9 @@ akit doctor                what is wrong, and which command fixes it
 
 **You never type a commit hash.** `akit add owner/repo#v2 writing` resolves the tag or branch
 you named, writes the commit it resolved to, and leaves the name you asked for in a comment
-beside it. `akit update` moves both and prints the diff of every part you subscribe to, so a
+beside it. On a forge source the tag or branch also goes into the key, so `akit update`
+follows that branch, or the newest release when the tag ends in a version such as
+`writing/v1.2.0`. `akit update` moves both and prints the diff of every part you subscribe to, so a
 change to a rule your agents read arrives as something you saw rather than as something that
 happened. A part that disappeared upstream stops that key and names the ways out, rather than
 guessing between a deletion and a rename.

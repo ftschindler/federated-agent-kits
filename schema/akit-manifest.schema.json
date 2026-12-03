@@ -59,6 +59,11 @@
           "description": "The source key of the branch the pull request merges into. `akit update` moves a subscription there once its own branch is deleted and its kits are found in this one.",
           "type": "string",
           "minLength": 1
+        },
+        "releases": {
+          "description": "The release tags a subscription moves along, as `<prefix>*` such as `arup-writing/v*`. `akit update` moves the subscription to the newest tag of that shape, by the version at its end.",
+          "type": "string",
+          "minLength": 1
         }
       }
     },
