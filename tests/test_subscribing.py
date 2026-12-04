@@ -694,6 +694,21 @@ class TestUpdate:
         assert not outcome.changed
         assert "already at the newest commit" in outcome.notes[0].text
 
+    def test_a_tag_on_a_source_with_no_forge_layout_is_a_pin_and_says_so(self, world: World):
+        git("-C", str(world.remote_root), "tag", "v1")
+        outcome = subscribing.add(world.call(), source=f"{world.remote}#v1", name="writing", kind=Kind.SKILL)
+        head = world.commit({"skills/writing/SKILL.md": "# writing, on main\n"})
+
+        subscribing.update(world.call())
+
+        assert "has nowhere to name `v1`" in outcome.notes[-1].text
+        assert subscriptions(world.manifest)["skills/writing"] == head, "it follows the default branch from there"
+
+    def test_a_full_ref_is_taken_without_saying_it_has_nowhere_to_go(self, world: World):
+        outcome = subscribing.add(world.call(), source=f"{world.remote}#refs/heads/main", name="writing")
+
+        assert all(note.data.get("status") != "pinned" for note in outcome.notes)
+
     def test_a_path_source_has_no_pin_to_move(self, world: World):
         subscribing.add(world.call(), source=str(world.remote_root), name="writing", kind=Kind.SKILL)
 

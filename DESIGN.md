@@ -925,8 +925,9 @@ or closed is refused at `add`, with the key that names where it landed or its br
 **`sources:` is the only thing version 2 adds.** It is keyed by the source without its pin,
 because a pin moves and what the forge said does not. `akit` writes version 1 until a file
 needs the block, so a manifest without one stays readable by an older `akit`. Removing the
-last kit from a source removes what was said about it too. How `update` uses the block is
-[§10](#update).
+last kit from a source removes what was said about it too. `add` of a release tag writes a
+third field there, `releases:`, the series the key moves along. How `update` uses the block
+is [§10](#update).
 
 ### Where a source actually is
 
@@ -1980,11 +1981,27 @@ cannot be true beside [§6](#6-the-manifest): a comment is for a reader and noth
 one. So a key written as a plain source follows that repository's default branch, and a key
 whose URL names a ref follows that ref.
 
-The cost is a tag. `akit add owner/repo#v2 writing` pins to the commit `v2` was, and
-`akit update` then moves that key onto the default branch rather than onto `v3`, because the
-only record that `v2` was ever involved is a comment. Staying on a tag today means not
-running `update` for that key, which is a flag that does not exist yet rather than a
-workflow. [§12](#12-still-open) carries it.
+**So `add` writes a ref you named into the key.** `akit add owner/repo#feat-x writing` on a
+forge source writes `https://github.com/owner/repo/tree/feat-x#<commit>`, the same `/tree/`
+shape a pull request's branch takes ([§6](#a-pull-request-is-a-branch-with-somewhere-to-go)).
+The pin is still the commit and the comment still says what it was. A git URL or a path has
+no `/tree/` to write a ref into, so there `#<ref>` stays what it was before: the commit that
+ref pointed at, followed from then on along the default branch, and `add` says so.
+
+**A tag ending in a version is a release, and a release is followed by its series.** A
+repository that versions each kit on its own tags them `writing/v1.2.0`, and most of the
+commits on its `main` change some other kit. So `add` of such a tag writes the tag into the
+key and its series, `writing/v*`, under `sources:`. `update` asks the remote for the tags in
+that series, compares the versions part by part so that `v1.10.0` comes after `v1.9.0`, and
+moves the key to the highest one, with the `sources:` entry moving beside it. Commits on
+`main` and tags of other kits never move it, and a tag in the series that ends in no version
+is not a release.
+
+The series is worked out once, by `add`, and written down, the way the forge is asked once
+about a pull request. `update` reads it rather than inferring it from a tag's shape every
+time, so a repository with one tag called `v2` is not quietly followed onto `v3`. Deleting
+the `releases:` line freezes the key on the tag it names. A tag with no version at its end,
+such as `stable`, is written into the key and followed as a tag, with no series.
 
 **Finding them again is a step, not an assumption.** A subscription names a kit rather than a
 path, so an upstream tidy-up that moves `skills/writing/` to `skills/prose/writing/` resolves
@@ -2051,8 +2068,7 @@ nothing records where its branch went.
 
 **`--to <branch>` moves a key on purpose.** It names one subscription, and points it at that
 branch in the repository the pull request merges into, or in its own repository where there
-was no pull request. It applies whether or not the old branch is still there. It is also the
-answer to [§12](#12-still-open)'s tag question for anybody who needs one today.
+was no pull request. It applies whether or not the old branch is still there.
 
 ### `doctor`
 
@@ -2171,14 +2187,10 @@ is a second in-place editor of somebody's config, tested against a fixture rathe
 against a harness, which is the half most likely to be wrong in a way only a real config
 reveals. Decide it when somebody arrives with the harness.
 
-**How does a subscription stay on a tag?** `akit update` follows the branch in the key or
-the source's default, because the tag a pin came from survives only in a comment and nothing
-parses one ([§10](#update)). So a key pinned at `v2` is moved onto the default branch by the
-first `update` that touches it, and keeping it where it is means not running `update` for
-it. Three ways out exist and none has earned itself yet: a ref in the key, so that
-`owner/repo@v2#<commit>` is followed as a tag; a flag that excludes a key; or nothing, on the
-grounds that a kit pinned to a tag is pinned to a commit already and the person who wants
-`v3` can say so. Decide it when somebody subscribes to a tag and is surprised.
+**Should a release series stop at a major version?** `update` follows the highest version
+in a series, so `writing/v2.0.0` arrives the same way `writing/v1.1.0` does, with its diff.
+A `releases:` value such as `writing/v1.*` could hold a key to one major version, at the cost
+of a second way to spell a series. Decide it when somebody is surprised by a major version.
 
 **Does a render need to rewrite a record that has not changed?** Each record is written whole
 on every render, even when the bytes are identical, which costs one write per root per run and

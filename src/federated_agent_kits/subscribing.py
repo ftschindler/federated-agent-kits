@@ -35,13 +35,13 @@ from __future__ import annotations
 
 import json
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, TextIO
 
 from federated_agent_kits import adapters, cache, discovering, discovery, editing, render, sources
 from federated_agent_kits import manifest as manifests
-from federated_agent_kits.cache import Fetched
+from federated_agent_kits.cache import Fetched, RefKind
 from federated_agent_kits.exits import Exit, RefusalError, UsageError
 from federated_agent_kits.manifest import Kind, Manifest, Scope, Subscription
 from federated_agent_kits.reporting import (
@@ -339,7 +339,7 @@ def add(call: Call, *, source: str, name: str, rename: str | None = None, kind: 
     hold, and the manifest is byte-identical afterwards.
     """
     chosen = call.chosen()
-    asked = discovering.named(source)
+    asked = discovering.followed(discovering.named(source))
     raw = asked.key.raw
     anchor = _anchor(chosen.scope, call.start, call.places.home)
     found = discovering.fetch(
@@ -389,6 +389,23 @@ def add(call: Call, *, source: str, name: str, rename: str | None = None, kind: 
             Note(
                 f"Subscribed: {SINGULAR[holds]} `{rendered}` from {raw}{where}.",
                 {"kind": str(holds), "name": rendered, "source": raw, "pin": pin, "status": "added"},
+            )
+        )
+    if changed and asked.ref is not None and found.kind is not None and not asked.ref.startswith(cache.REFS):
+        notes.append(
+            Note(
+                f"{raw} is not a forge URL, so it has nowhere to name `{asked.ref}`: the pin is the commit "
+                f"`{asked.ref}` was, and `akit update` follows the default branch from it.",
+                {"source": raw, "ref": asked.ref, "status": "pinned"},
+            )
+        )
+    releases = cache.series(asked.key.ref) if found.kind is RefKind.TAG and asked.key.ref is not None else None
+    if changed and releases is not None:
+        written = editing.describe_source(written, raw, manifests.Origin(releases=releases))
+        notes.append(
+            Note(
+                f"Following the releases {releases}; `akit update` moves to the newest of them.",
+                {"follows": raw, "releases": releases, "status": "following"},
             )
         )
     pull = asked.pull_request
@@ -688,6 +705,9 @@ class _Moved:
     onto: str | None = None
     """The source key that replaces this one, for a key whose branch landed elsewhere."""
 
+    keeps: manifests.Origin | None = None
+    """What `sources:` said about the old key, for a key that carries it to `onto`."""
+
 
 def _places_of(found: Iterable[discovery.Part]) -> tuple[str, ...]:
     return tuple(sorted({part.relative for part in found}))
@@ -926,6 +946,25 @@ def _switched(entry: _Key, key: SourceKey, fetched: Fetched, why: str, places: r
     )
 
 
+def _released(entry: _Key, key: SourceKey, origin: manifests.Origin, places: render.Directories) -> _Moved | None:
+    """A release key moved to the newest tag of its series, or `None` while it is on that tag already.
+
+    Asked after the key's own fetch, so the clone this asks from is there. The
+    `sources:` entry moves with the key, because the series is what is being
+    followed and the tag it is on is only where it has got to.
+    """
+    if origin.releases is None or key.ref is None:
+        return None
+    newest = cache.newest_release(key, origin.releases, cache_root=places.cache)
+    if newest is None or newest == key.ref:
+        return None
+    target = sources.parse(sources.at_branch(key.url, newest, key.subdirectory))
+    fetched = cache.refresh(target, ref=newest, cache_root=places.cache)
+    discovering.classify(target, fetched.privacy, places.state)
+    moved = _switched(entry, key, fetched, f"{newest} is the newest release in {origin.releases}", places)
+    return replace(moved, keeps=origin)
+
+
 def _update_key(entry: _Key, origin: manifests.Origin, asked: _Asked) -> _Moved:
     """One key, asked what moved, and answered without ever editing a name."""
     places, anchor = asked.places, asked.anchor
@@ -950,8 +989,9 @@ def _update_key(entry: _Key, origin: manifests.Origin, asked: _Asked) -> _Moved:
             raise
         return _branch_gone(entry, key, origin, asked)
     discovering.classify(key, fetched.privacy, places.state)
-    if fetched.commit == entry.pin:
-        return _unmoved(
+    released = _released(entry, key, origin, places)
+    if released is not None or fetched.commit == entry.pin:
+        return released or _unmoved(
             entry,
             f"{entry.kind.value}: {entry.source} is already at the newest commit of {fetched.ref}.",
             "unchanged",
@@ -1049,6 +1089,8 @@ def update(call: Call, *, name: str | None = None, watching: Watcher = UNWATCHED
                 to=f"{moved.onto}{manifests.PIN}{moved.pin}",
                 comment=moved.comment,
             )
+            if moved.keeps is not None:
+                written = editing.describe_source(written, moved.onto, moved.keeps)
             left.add(entry.source)
         changed = True
         movements.append(

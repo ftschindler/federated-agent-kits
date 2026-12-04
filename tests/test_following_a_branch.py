@@ -421,6 +421,91 @@ class TestAddingAPullRequest:
         assert "sources:" not in forge.manifest.read_text(encoding="utf-8")
 
 
+RELEASE = f"{UPSTREAM}/tree/writing%2Fv1.0.0"
+
+
+def released(forge: Forge, tag: str, text: str | None = None) -> str:
+    """A release of the writing skill upstream, on a new commit when it says something new."""
+    run(forge.upstream, "checkout", "-q", "main")
+    if text is not None:
+        change(forge.upstream, "skills/writing/SKILL.md", text, f"release {tag}")
+    run(forge.upstream, "tag", "-a", tag, "-m", tag)
+    return run(forge.upstream, "rev-parse", "HEAD")
+
+
+class TestAddingABranchOrATagByName:
+    def test_a_branch_named_after_the_key_is_written_into_it(self, forge: Forge):
+        subscribing.add(forge.call(), source=f"{UPSTREAM}#{BRANCH}", name="writing", kind=Kind.SKILL)
+
+        assert forge.keys() == [f"{FEATURE}#{run(forge.upstream, 'rev-parse', BRANCH)}"]
+        assert forge.read().origins == {}
+
+    def test_a_release_tag_is_written_into_the_key_with_its_series(self, forge: Forge):
+        commit = released(forge, "writing/v1.0.0")
+
+        outcome = subscribing.add(forge.call(), source=f"{UPSTREAM}#writing/v1.0.0", name="writing", kind=Kind.SKILL)
+
+        assert forge.keys() == [f"{RELEASE}#{commit}"]
+        assert forge.read().origin(RELEASE) == manifests.Origin(releases="writing/v*")
+        assert "# frozen: writing/v1.0.0\n" in forge.manifest.read_text(encoding="utf-8")
+        assert outcome.notes[-1].data["releases"] == "writing/v*"
+
+    def test_a_tag_that_ends_in_no_version_is_followed_without_a_series(self, forge: Forge):
+        released(forge, "stable")
+
+        subscribing.add(forge.call(), source=f"{UPSTREAM}#stable", name="writing", kind=Kind.SKILL)
+
+        assert forge.keys()[0].startswith(f"{UPSTREAM}/tree/stable#")
+        assert forge.read().origins == {}
+
+    def test_list_names_the_series(self, forge: Forge):
+        released(forge, "writing/v1.0.0")
+        subscribing.add(forge.call(), source=f"{UPSTREAM}#writing/v1.0.0", name="writing", kind=Kind.SKILL)
+        found = listing.survey(
+            forge.project,
+            home=forge.places.home,
+            user_path=forge.places.user_manifest,
+            cache_root=forge.places.cache,
+            state_root=forge.places.state,
+        )
+        out = io.StringIO()
+
+        listing.text(found, out)
+
+        assert "following the releases writing/v*" in out.getvalue()
+        assert listing.payload(found)["subscriptions"][0]["releases"] == "writing/v*"
+
+
+class TestUpdatingARelease:
+    def test_commits_and_other_series_do_not_move_it(self, forge: Forge):
+        commit = released(forge, "writing/v1.0.0")
+        subscribing.add(forge.call(), source=f"{UPSTREAM}#writing/v1.0.0", name="writing", kind=Kind.SKILL)
+        change(forge.upstream, "skills/writing/SKILL.md", "# writing, on main\n")
+        released(forge, "other/v9.0.0")
+        released(forge, "writing/v-next")
+        released(forge, "writing/v0.9.0")
+
+        outcome = subscribing.update(forge.call())
+
+        assert forge.keys() == [f"{RELEASE}#{commit}"]
+        assert not outcome.changed
+
+    def test_it_moves_to_the_newest_release_and_takes_its_series_along(self, forge: Forge):
+        released(forge, "writing/v1.0.0")
+        subscribing.add(forge.call(), source=f"{UPSTREAM}#writing/v1.0.0", name="writing", kind=Kind.SKILL)
+        released(forge, "writing/v1.9.0", "# writing, nine\n")
+        newest = released(forge, "writing/v1.10.0", "# writing, ten\n")
+
+        outcome = subscribing.update(forge.call())
+
+        moved = f"{UPSTREAM}/tree/writing%2Fv1.10.0"
+        assert forge.keys() == [f"{moved}#{newest}"]
+        assert forge.read().origins == {moved: manifests.Origin(releases="writing/v*")}
+        assert "# frozen: writing/v1.10.0\n" in forge.manifest.read_text(encoding="utf-8")
+        assert "writing/v1.10.0 is the newest release in writing/v*" in outcome.notes[0].text
+        assert "# writing, ten" in outcome.diffs[0]
+
+
 class TestUpdatingABranchThatIsStillThere:
     def test_it_follows_the_branch_like_any_other(self, forge: Forge, monkeypatch: pytest.MonkeyPatch):
         following(forge, monkeypatch)

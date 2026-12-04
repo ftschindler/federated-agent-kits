@@ -368,6 +368,8 @@ def describe_source(found: Manifest, source: str, origin: manifests.Origin) -> M
         about[manifests.PULL_REQUEST] = origin.pull_request
     if origin.merges_into is not None:
         about[manifests.MERGES_INTO] = origin.merges_into
+    if origin.releases is not None:
+        about[manifests.RELEASES] = origin.releases
     block[source] = about
     return _reparsed(found)
 

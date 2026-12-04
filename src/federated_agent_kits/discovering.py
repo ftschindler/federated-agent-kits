@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, TextIO
@@ -93,6 +93,9 @@ class Source:
     ref: str | None
     """The branch or tag that was resolved, for a report that names it."""
 
+    kind: RefKind | None = None
+    """Whether `ref` was a branch or a tag, where the remote was asked."""
+
 
 @dataclass(frozen=True)
 class Named:
@@ -135,6 +138,26 @@ def named(source: str) -> Named:
             f"  Its branch may still be there: akit discover {found.head}"
         )
     return Named(typed=typed, key=sources.parse(found.head), ref=ref, pull_request=found)
+
+
+def followed(asked: Named) -> Named:
+    """A `#<branch>` or `#<tag>` moved into the key, where the key has somewhere to hold it.
+
+    The comment beside a pin is for a reader and nothing parses it, so a ref
+    that lived only there was forgotten by the first `update`, which followed
+    the default branch instead (DESIGN.md section 10). A forge URL can name a
+    ref as `/tree/<ref>`, so the ref goes there and `update` follows it. A
+    commit is already an answer, a full `refs/` name is taken without being
+    followed, and a key with no forge layout has nowhere to put one: all three
+    come back as they were.
+    """
+    ref = asked.ref
+    if ref is None or COMMIT.fullmatch(ref) or ref.startswith(cache.REFS) or asked.pull_request is not None:
+        return asked
+    key = sources.parse(sources.at_branch(asked.key.url, ref, asked.key.subdirectory))
+    if key.ref != ref:
+        return asked
+    return replace(asked, key=key, ref=None)
 
 
 @dataclass(frozen=True)
@@ -230,7 +253,9 @@ def fetch(
             ref=None,
         )
     classify(key, fetched.privacy, state_root)
-    return Source(root=fetched.root, commit=fetched.commit, comment=frozen_comment(fetched), ref=fetched.ref)
+    return Source(
+        root=fetched.root, commit=fetched.commit, comment=frozen_comment(fetched), ref=fetched.ref, kind=fetched.kind
+    )
 
 
 def _described_by(part: discovery.Part) -> str | None:

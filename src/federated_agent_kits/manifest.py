@@ -61,11 +61,13 @@ BASELINE = 1
 #: first time something is written there.
 SOURCES_VERSION = 2
 
-#: What `sources:` may say about one source. Both are written by `akit add` of a
-#: pull request, and read by `update` and `list`; nothing else needs them.
+#: What `sources:` may say about one source. The first two are written by
+#: `akit add` of a pull request, the third by `akit add` of a release tag, and
+#: all three are read by `update` and `list`; nothing else needs them.
 PULL_REQUEST = "pr"
 MERGES_INTO = "merges-into"
-ABOUT_A_SOURCE = (PULL_REQUEST, MERGES_INTO)
+RELEASES = "releases"
+ABOUT_A_SOURCE = (PULL_REQUEST, MERGES_INTO, RELEASES)
 
 #: An absent `harnesses:` key means this, which is the ordinary repository.
 #: `detected` is a name like any other and expands in T4 (DESIGN.md section 6).
@@ -165,6 +167,9 @@ class Origin:
 
     merges_into: str | None = None
     """The key of the branch it lands on, which `update` moves to once it has."""
+
+    releases: str | None = None
+    """The tags a release key moves along, as `arup-writing/v*`: `update` follows the newest."""
 
 
 @dataclass
@@ -507,8 +512,8 @@ def _origins(document: CommentedMap, path: Path | None) -> dict[str, Origin]:
             raise ManifestError(
                 path,
                 at,
-                f"`{key}` under `{SOURCES}:` is not a mapping of {PULL_REQUEST} and {MERGES_INTO}",
-                f"A source takes `{PULL_REQUEST}:` and `{MERGES_INTO}:`, each a string, and nothing else.",
+                f"`{key}` under `{SOURCES}:` is not a mapping of {PULL_REQUEST}, {MERGES_INTO} and {RELEASES}",
+                f"A source takes `{PULL_REQUEST}:`, `{MERGES_INTO}:` and `{RELEASES}:`, each a string, and nothing else.",
             )
         if not all(isinstance(value, str) for value in about.values()):
             raise ManifestError(
@@ -517,7 +522,9 @@ def _origins(document: CommentedMap, path: Path | None) -> dict[str, Origin]:
                 f"`{key}` under `{SOURCES}:` has a value that is not a string",
                 f"Write `{PULL_REQUEST}: owner/repo#16` and `{MERGES_INTO}: <source key>`.",
             )
-        found[str(key)] = Origin(pull_request=about.get(PULL_REQUEST), merges_into=about.get(MERGES_INTO))
+        found[str(key)] = Origin(
+            pull_request=about.get(PULL_REQUEST), merges_into=about.get(MERGES_INTO), releases=about.get(RELEASES)
+        )
     return found
 
 

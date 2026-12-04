@@ -27,6 +27,7 @@ fall back to a full fetch exists for the forges that decline that.
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
@@ -565,6 +566,43 @@ def _ls_remote(source: SourceKey, destination: Path, ref: str | None) -> tuple[s
     raise MissingRefError(source, ref)
 
 
+#: A release tag: anything, then a dotted version at the very end. The part
+#: before the version is the series, which every later release of the same kit
+#: shares: `arup-writing/v0.1.0` is in `arup-writing/v*` and nothing else is.
+RELEASE = re.compile(r"^(?P<prefix>.*?)(?P<version>\d+(?:\.\d+)*)$")
+
+#: How a series is written under `sources:`, as git would glob it.
+SERIES = "*"
+
+
+def series(tag: str) -> str | None:
+    """The series a tag is a release in, or `None` for a tag with no version at its end."""
+    found = RELEASE.match(tag)
+    return None if found is None else f"{found['prefix']}{SERIES}"
+
+
+def _version(number: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in number.split("."))
+
+
+def newest_release(source: SourceKey, releases: str, *, cache_root: Path | None = None) -> str | None:
+    """The tag with the highest version in a series, or `None` when the remote has none.
+
+    Compared by number, part by part, so `v0.10.0` comes after `v0.9.0`. A tag
+    that shares the prefix but ends in no version, such as `v-next`, is not a
+    release and is skipped.
+    """
+    prefix = releases.removesuffix(SERIES)
+    tags = "refs/tags/"
+    seen = _asked(source, location(source, cache_root=cache_root), "origin", f"{tags}{releases}")
+    found: dict[tuple[int, ...], str] = {}
+    for name in seen:
+        release = RELEASE.match(name.removeprefix(tags))
+        if release is not None and release["prefix"] == prefix:
+            found[_version(release["version"])] = release.string
+    return found[max(found)] if found else None
+
+
 def settle(source: SourceKey) -> SourceKey:
     """A `/tree/` key whose branch could hold a slash, read the way the remote reads it.
 
@@ -701,9 +739,11 @@ __all__ = [
     "difference",
     "git",
     "location",
+    "newest_release",
     "object_id",
     "refresh",
     "resolve",
     "root",
+    "series",
     "settle",
 ]
