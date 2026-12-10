@@ -36,8 +36,6 @@ def house(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A home nothing of the developer's is reachable from, for in-process code."""
     home = tmp_path / "home"
     confine(monkeypatch, home)
-    for variable in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"):
-        monkeypatch.delenv(variable, raising=False)
     return home
 
 

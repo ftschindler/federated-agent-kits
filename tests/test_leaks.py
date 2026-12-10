@@ -39,8 +39,6 @@ INSTRUCTIONS = Path(".github") / "instructions"
 def house(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     home = tmp_path / "home"
     confine(monkeypatch, home)
-    for variable in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"):
-        monkeypatch.delenv(variable, raising=False)
     return home
 
 
