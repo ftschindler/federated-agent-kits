@@ -13,6 +13,7 @@ not "did you survive" but "where did you land".
 
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -74,3 +75,22 @@ def test_git_variables_from_an_outer_repository_are_gone(fake_home: FakeHome, mo
     monkeypatch.setenv("GIT_INDEX_FILE", str(Path.cwd() / ".git" / "index"))
     result = fake_home.run_python("-c", "import os; print([k for k in os.environ if k.startswith('GIT_')])")
     assert result.stdout.strip() == "[]"
+
+
+def test_git_ignores_the_developers_own_configuration(confined: FakeHome, tmp_path: Path) -> None:
+    """A global `tag.gpgsign` makes `git tag` open an editor and wait on it forever.
+
+    The poisoned config sits in the home this process now reads, and the
+    autouse fixture in conftest.py is all that keeps git from reading it.
+    """
+    poisoned = "[tag]\n\tgpgsign = true\n[commit]\n\tgpgsign = true\n[core]\n\teditor = false\n"
+    (confined.root / ".gitconfig").write_text(poisoned, encoding="utf-8")
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    identity = ["-c", "user.email=test@invalid", "-c", "user.name=Test"]
+    for args in (
+        ["init", "-q"],
+        [*identity, "commit", "-q", "--allow-empty", "-m", "x"],
+        [*identity, "tag", "-a", "v1", "-m", "v1"],
+    ):
+        subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True, text=True, timeout=30)

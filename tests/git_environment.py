@@ -43,9 +43,15 @@ FIXED_AUTHOR: tuple[str, ...] = (
 )
 
 #: Everything that would make git reach outside the test: a credential helper
-#: that could answer a prompt, a prompt at all, or the developer's own config.
+#: that could answer a prompt, a prompt at all, an editor, or the developer's own
+#: config. A global `tag.gpgsign` makes `git tag` open an editor and wait on it
+#: forever, which hangs the suite and the commit that ran it; `init.templateDir`
+#: copies the developer's hooks into every `git init`. The autouse fixture in
+#: `conftest.py` sets these on the test process itself, so in-process code and
+#: everything it starts inherit them too.
 NO_OUTSIDE_WORLD: dict[str, str] = {
     "GIT_TERMINAL_PROMPT": "0",
+    "GIT_EDITOR": "true",
     "GIT_CONFIG_NOSYSTEM": "1",
     "GIT_ASKPASS": "",
     "GIT_CONFIG_GLOBAL": os.devnull,

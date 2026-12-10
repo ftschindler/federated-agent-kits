@@ -48,8 +48,6 @@ def house(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """The developer's own home, out of reach of everything below."""
     home = tmp_path / "house"
     confine(monkeypatch, home)
-    for variable in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"):
-        monkeypatch.delenv(variable, raising=False)
     return home
 
 

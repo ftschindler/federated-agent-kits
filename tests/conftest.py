@@ -22,12 +22,26 @@ from pathlib import Path
 import pytest
 from disposable_agent import REPO_SKILLS_DIR, DisposableAgent, build_disposable_agent, build_local_wheel
 from fake_home import FakeHome, build_fake_home, confine
+from git_environment import GIT_PREFIX, NO_OUTSIDE_WORLD
 
 #: `uv` keeps its downloads under `XDG_CACHE_HOME` too, and redirecting that
 #: without saying where else to look would make every layer that builds a wheel
 #: start from an empty one. This is the developer's own, named explicitly, and
 #: it holds nothing of `akit`'s.
 UV_CACHE = "UV_CACHE_DIR"
+
+
+@pytest.fixture(autouse=True)
+def isolated_git(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Cut every test off from the repository it was started in and the developer's git config.
+
+    Done on `os.environ` rather than per call, so `git` run by a test or by
+    in-process `akit` inherits it. See tests/git_environment.py.
+    """
+    for name in [name for name in os.environ if name.startswith(GIT_PREFIX)]:
+        monkeypatch.delenv(name)
+    for name, value in NO_OUTSIDE_WORLD.items():
+        monkeypatch.setenv(name, value)
 
 
 @pytest.fixture(autouse=True)
