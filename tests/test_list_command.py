@@ -220,6 +220,9 @@ class TestListInAFakeHome:
             [ ] cursor-local    not detected on this machine
                 takes skills and rules, and is in no manifest's harness list
                 promises no order between rules, so two that contradict are a coin toss
+            [ ] freehand        not detected on this machine
+                takes skills and rules, and is in no manifest's harness list
+                reads rules in the order the manifest lists them
             [ ] emacs           named in a manifest, and no adapter answers to it
                 named by this project's manifest
 
@@ -342,6 +345,7 @@ class TestListInAFakeHome:
             "copilot-ci",
             "cursor-local",
             "cursor-cloud",
+            "freehand",
             "emacs",
         }
         assert all(
