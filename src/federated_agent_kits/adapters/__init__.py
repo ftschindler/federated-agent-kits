@@ -7,7 +7,7 @@ T10 turns it into a test rather than a promise.
 The interface lives in `adapter.py` rather than here so that an adapter can
 import it without importing the registry that imports the adapter. One module
 holding both would be a cycle resolved by an import halfway down a file, which
-works and is the kind of thing somebody tidies up on a Friday.
+works and the kind of thing somebody tidies up on a Friday.
 """
 
 from __future__ import annotations
@@ -16,7 +16,15 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from federated_agent_kits.adapters import copilot_app, copilot_ci, copilot_vscode, cursor_cloud, cursor_local, opencode
+from federated_agent_kits.adapters import (
+    copilot_app,
+    copilot_ci,
+    copilot_vscode,
+    cursor_cloud,
+    cursor_local,
+    freehand,
+    opencode,
+)
 from federated_agent_kits.adapters.adapter import Adapter, Destination, Pointer, RuleShape, git_root
 from federated_agent_kits.manifest import Kind, Scope
 
@@ -29,6 +37,7 @@ ADAPTERS: tuple[Adapter, ...] = (
     copilot_ci.ADAPTER,
     cursor_local.ADAPTER,
     cursor_cloud.ADAPTER,
+    freehand.ADAPTER,
 )
 
 BY_NAME: dict[str, Adapter] = {adapter.name: adapter for adapter in ADAPTERS}

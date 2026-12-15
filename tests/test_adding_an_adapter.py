@@ -137,6 +137,7 @@ class TestTheDiffBudget:
             "copilot_vscode.py",
             "cursor_cloud.py",
             "cursor_local.py",
+            "freehand.py",
             "opencode.py",
         ]
         for adapter in ADAPTERS:

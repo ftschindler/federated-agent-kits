@@ -11,7 +11,7 @@ repeat each other: read this one with an adapter open beside it.
 
 ## Start by copying the nearest one
 
-Six adapters ship, and between them they cover every answer anybody has needed so far.
+Seven adapters ship, and between them they cover every answer anybody has needed so far.
 
 | Copy | When your harness | File |
 | --- | --- | --- |
@@ -21,6 +21,7 @@ Six adapters ship, and between them they cover every answer anybody has needed s
 | `opencode` | is installed on this machine and reads rules from an `AGENTS.md` you also write in | [`opencode.py`](../src/federated_agent_kits/adapters/opencode.py) |
 | `copilot-ci` | runs somewhere else and only ever sees what the repository commits | [`copilot_ci.py`](../src/federated_agent_kits/adapters/copilot_ci.py) |
 | `cursor-cloud` | is the same, and is the committed half of a product whose other half is here | [`cursor_cloud.py`](../src/federated_agent_kits/adapters/cursor_cloud.py) |
+| `freehand` | is installed on this machine and reads rules from `AGENTS.md` | [`freehand.py`](../src/federated_agent_kits/adapters/freehand.py) |
 
 **One product can be two harnesses, and usually is.** Copilot and Cursor each ship an
 editor you render on and a cloud agent you cannot, and the question that splits them is
